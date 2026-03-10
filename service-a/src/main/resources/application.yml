@@ -1,0 +1,21 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: service_a
+  flyway:
+    schemas: service_a
+    default-schema: service_a
+
+app:
+  sns-topic-arn: ${SNS_TOPIC_ARN}
+  service-b-url: ${SERVICE_B_URL:http://service-b:8000}
