@@ -1,0 +1,104 @@
+name: Deploy Microservices
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  AWS_ACCOUNT_ID: "657495307280"
+  ECS_CLUSTER: cluster-DEV
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      service-a: ${{ steps.changes.outputs.service-a }}
+      service-b: ${{ steps.changes.outputs.service-b }}
+      service-c: ${{ steps.changes.outputs.service-c }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - id: changes
+        run: |
+          echo "service-a=$(git diff --name-only HEAD~1 HEAD | grep -q '^service-a/' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "service-b=$(git diff --name-only HEAD~1 HEAD | grep -q '^service-b/' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "service-c=$(git diff --name-only HEAD~1 HEAD | grep -q '^service-c/' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  deploy-service-a:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.service-a == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::657495307280:role/github-actions-role-DEV
+          aws-region: us-east-1
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - run: |
+          docker build -t ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/repo-service-a-dev:${{ github.sha }} service-a/
+          docker push ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/repo-service-a-dev:${{ github.sha }}
+
+      - run: |
+          aws ecs update-service \
+            --cluster ${{ env.ECS_CLUSTER }} \
+            --service service-a-dev-fargate \
+            --force-new-deployment
+
+  deploy-service-b:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.service-b == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::657495307280:role/github-actions-role-DEV
+          aws-region: us-east-1
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - run: |
+          docker build -t ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/repo-service-b-dev:${{ github.sha }} service-b/
+          docker push ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/repo-service-b-dev:${{ github.sha }}
+
+      - run: |
+          aws ecs update-service \
+            --cluster ${{ env.ECS_CLUSTER }} \
+            --service service-b-dev-fargate \
+            --force-new-deployment
+
+  deploy-service-c:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.service-c == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::657495307280:role/github-actions-role-DEV
+          aws-region: us-east-1
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - run: |
+          docker build -t ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/repo-service-c-dev:${{ github.sha }} service-c/
+          docker push ${{ env.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/repo-service-c-dev:${{ github.sha }}
+
+      - run: |
+          aws ecs update-service \
+            --cluster ${{ env.ECS_CLUSTER }} \
+            --service service-c-dev-fargate \
+            --force-new-deployment
